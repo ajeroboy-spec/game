@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>新莊高中樂樂老師 - 命運操盤系統</title>
+    <style>
+        :root {
+            --bg: #050505;
+            --student-bg: #0d47a1;
+            --teacher-bg: #821100;
+            --gold: #ffcc00;
+        }
+
+        body {
+            font-family: -apple-system, "Microsoft JhengHei", sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg);
+            color: white;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .container { display: flex; height: 100vh; width: 100vw; }
+
+        .side {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #222;
+        }
+
+        .student-side { background-color: var(--student-bg); }
+        .teacher-side { background-color: var(--teacher-bg); }
+
+        .slots { display: flex; gap: 20px; margin-bottom: 40px; }
+
+        .slot-box {
+            width: 160px;
+            height: 250px;
+            background: #fff;
+            border: 6px solid var(--gold);
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        .reel { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            will-change: transform;
+            transform: translate3d(0, 0, 0);
+        }
+
+        .number { 
+            height: 250px; 
+            line-height: 250px; 
+            font-size: 11rem; 
+            font-weight: 900; 
+            color: #000; 
+            text-align: center; 
+            width: 100%; 
+        }
+
+        .control-btn {
+            padding: 25px 45px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            border-radius: 20px;
+            border: none;
+            background: var(--gold);
+            color: #000;
+            margin: 10px;
+            box-shadow: 0 8px 0 #b8860b;
+            touch-action: manipulation;
+        }
+
+        .control-btn:active { transform: translateY(4px); box-shadow: 0 4px 0 #b8860b; }
+        .control-btn:disabled { background: #333; color: #666; box-shadow: none; transform: none; }
+
+        #center-control {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .big-action-btn {
+            width: 400px;
+            height: 160px;
+            font-size: 4rem !important;
+            background: #00e676 !important;
+            box-shadow: 0 12px 0 #009624 !important;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.98);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .giant-btn {
+            width: 85%;
+            max-width: 800px;
+            height: 250px;
+            font-size: 6rem !important;
+            margin: 25px !important;
+            border-radius: 50px !important;
+            border: 8px solid #fff !important;
+            display: flex; align-items: center; justify-content: center; gap: 30px;
+        }
+
+        .punish-text { color: #ff3e3e; font-size: 5rem; text-align: center; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="side student-side">
+        <h1 style="font-size:4rem; margin-bottom:30px">學生方</h1>
+        <div class="slots">
+            <div class="slot-box"><div id="s-h-reel" class="reel"></div></div>
+            <div class="slot-box"><div id="s-t-reel" class="reel"></div></div>
+            <div class="slot-box"><div id="s-u-reel" class="reel"></div></div>
+        </div>
+        <div id="s-ui">
+            <button id="btn-s-u" class="control-btn" onclick="stopReel('s', 'u')">停止個位</button>
+            <button id="btn-s-t" class="control-btn" onclick="stopReel('s', 't')" disabled>停止十位</button>
+            <button id="btn-s-h" class="control-btn" onclick="stopReel('s', 'h')" disabled>停止百位</button>
+        </div>
+    </div>
+
+    <div class="side teacher-side">
+        <h1 style="font-size:4rem; margin-bottom:30px">老師端</h1>
+        <div class="slots">
+            <div class="slot-box"><div id="t-h-reel" class="reel"></div></div>
+            <div class="slot-box"><div id="t-t-reel" class="reel"></div></div>
+            <div class="slot-box"><div id="t-u-reel" class="reel"></div></div>
+        </div>
+        <div id="t-ui">
+            <button id="btn-t-u" class="control-btn" onclick="stopReel('t', 'u')">停止個位</button>
+            <button id="btn-t-t" class="control-btn" onclick="stopReel('t', 't')" disabled>停止十位</button>
+            <button id="btn-t-h" class="control-btn" onclick="stopReel('t', 'h')" disabled>停止百位</button>
+        </div>
+    </div>
+</div>
+
+<div id="center-control">
+    <button id="master-spin-btn" class="control-btn big-action-btn" onclick="triggerMasterSpin()">⚡ 全員轉動 ⚡</button>
+    <button id="master-stop-btn" class="control-btn big-action-btn" style="display:none; background:#ff1744 !important; box-shadow: 0 12px 0 #b2102f !important;" onclick="triggerMasterStop()">🛑 同時停止 🛑</button>
+</div>
+
+<div id="main-overlay" class="overlay">
+    <h1 id="res-title" style="font-size:5rem; margin:0"></h1>
+    <p id="res-score" style="font-size:3rem; margin:30px"></p>
+    <div id="first-choices">
+        <button class="control-btn" onclick="location.reload()" style="font-size:2.5rem; padding:40px">重新開始</button>
+        <button id="run-btn" class="control-btn" onclick="showFateMenu()" style="background:#ff1744; color:white; font-size:2.5rem; padding:40px">乖乖跑步</button>
+    </div>
+    <div id="second-choices" style="display:none; width:100%; text-align:center;">
+        <button class="giant-btn" onclick="pickFate('chance')" style="background:#1b5e20; color:white">🪙 機 會</button>
+        <button class="giant-btn" onclick="pickFate('destiny')" style="background:#4a148c; color:white">👼 命 運</button>
+    </div>
+</div>
+
+<div id="punish-overlay" class="overlay">
+    <div id="punish-msg" class="punish-text"></div>
+    <button class="control-btn" onclick="location.reload()" style="margin-top:60px; font-size:3rem; padding:40px">接受命運</button>
+</div>
+
+<script>
+    const REEL_H = 250;
+    let state = { s: {u:0,t:0,h:0}, t: {u:0,t:0,h:0}, mode: 'normal' };
+    let reels = {};
+    let scriptValues = {}; // 存儲劇本預定的數字
+
+    function createReel(id) {
+        const el = document.getElementById(id);
+        let content = '';
+        for(let i=0; i<80; i++) {
+            for(let j=1; j<=9; j++) content += `<div class="number">${j}</div>`;
+        }
+        el.innerHTML = content;
+        return { el, y: 0, speed: 45, active: false };
+    }
+
+    function init() {
+        ['s-h-reel', 's-t-reel', 's-u-reel', 't-h-reel', 't-t-reel', 't-u-reel'].forEach(id => {
+            reels[id] = createReel(id);
+            reels[id].active = true;
+            animate(id);
+        });
+    }
+
+    function animate(id) {
+        function step() {
+            if (reels[id].active) {
+                reels[id].y -= reels[id].speed;
+                if (Math.abs(reels[id].y) >= REEL_H * 9 * 60) reels[id].y = 0;
+                reels[id].el.style.transform = `translate3d(0, ${reels[id].y}px, 0)`;
+                requestAnimationFrame(step);
+            }
+        }
+        requestAnimationFrame(step);
+    }
+
+    // 劇本全員轉動
+    function triggerMasterSpin() {
+        document.getElementById('master-spin-btn').style.display = 'none';
+        
+        // 所有框框啟動旋轉動畫
+        ['s','t'].forEach(side => {
+            ['h','t','u'].forEach(type => {
+                let rid = `${side}-${type}-reel`;
+                reels[rid].active = true;
+                reels[rid].speed = 45;
+                reels[rid].el.style.transition = "none";
+                animate(rid);
+            });
+        });
+
+        // 假裝轉動一段時間後，自動停掉「非決賽」的框框
+        setTimeout(() => {
+            if (state.mode === 'scriptA') {
+                // 劇本一：決賽是百位。所以自動停掉個位、十位
+                stopReelSilent('s', 'u', scriptValues.sU);
+                stopReelSilent('t', 'u', scriptValues.tU);
+                setTimeout(() => {
+                    stopReelSilent('s', 't', scriptValues.sT);
+                    stopReelSilent('t', 't', scriptValues.tT);
+                    // 顯示停止百位的按鈕
+                    document.getElementById('master-stop-btn').style.display = 'block';
+                }, 800);
+            } else {
+                // 劇本二：決賽是個位。所以自動停掉百位、十位
+                stopReelSilent('s', 'h', scriptValues.commonH);
+                stopReelSilent('t', 'h', scriptValues.commonH);
+                setTimeout(() => {
+                    stopReelSilent('s', 't', scriptValues.commonT);
+                    stopReelSilent('t', 't', scriptValues.commonT);
+                    document.getElementById('master-stop-btn').style.display = 'block';
+                }, 800);
+            }
+        }, 1500);
+    }
+
+    function triggerMasterStop() {
+        document.getElementById('master-stop-btn').style.display = 'none';
+        let target = (state.mode === 'scriptB') ? 'u' : 'h';
+        stopReel('s', target);
+        stopReel('t', target);
+    }
+
+    // 靜默停止（用於劇本中的自動定格）
+    async function stopReelSilent(side, type, finalVal) {
+        const reelId = `${side}-${type}-reel`;
+        state[side][type] = finalVal;
+        reels[reelId].active = false;
+        
+        // 快速減速效果
+        let curSpeed = 45;
+        while(curSpeed > 8) {
+            curSpeed *= 0.7;
+            reels[reelId].y -= curSpeed;
+            reels[reelId].el.style.transform = `translate3d(0, ${reels[reelId].y}px, 0)`;
+            await new Promise(r => setTimeout(r, 30));
+        }
+        
+        const groupY = Math.floor(Math.abs(reels[reelId].y) / (REEL_H * 9)) + 2;
+        const targetY = -(groupY * REEL_H * 9 + (finalVal - 1) * REEL_H);
+        reels[reelId].el.style.transition = `transform 1s cubic-bezier(0.1, 0.9, 0.2, 1)`;
+        reels[reelId].el.style.transform = `translate3d(0, ${targetY}px, 0)`;
+        reels[reelId].y = targetY;
+    }
+
+    async function stopReel(side, type) {
+        const reelId = `${side}-${type}-reel`;
+        const btn = document.getElementById(`btn-${side}-${type}`);
+        if(btn) btn.disabled = true;
+
+        let final;
+        if (side === 't' && type === 'h' && state.mode === 'normal') {
+            final = Math.random() < 0.88 ? (Math.random() < 0.5 ? 8 : 9) : Math.floor(Math.random() * 7) + 1;
+        } else {
+            final = Math.floor(Math.random() * 9) + 1;
+        }
+        state[side][type] = final;
+
+        reels[reelId].active = false;
+        let curSpeed = 45;
+        const isDecisive = (state.mode === 'scriptB' && type === 'u') || (state.mode !== 'scriptB' && type === 'h');
+        
+        while(curSpeed > 6) {
+            curSpeed *= 0.82;
+            reels[reelId].y -= curSpeed;
+            reels[reelId].el.style.transform = `translate3d(0, ${reels[reelId].y}px, 0)`;
+            await new Promise(r => setTimeout(r, 30));
+        }
+
+        let slideTicks = isDecisive ? 75 : 25; 
+        for(let i=0; i<slideTicks; i++) {
+            curSpeed *= 0.90;
+            reels[reelId].y -= Math.max(curSpeed, 0.1); 
+            reels[reelId].el.style.transform = `translate3d(0, ${reels[reelId].y}px, 0)`;
+            await new Promise(r => setTimeout(r, 40 + i*2.5));
+        }
+
+        const groupY = Math.floor(Math.abs(reels[reelId].y) / (REEL_H * 9)) + 2;
+        const targetY = -(groupY * REEL_H * 9 + (final - 1) * REEL_H);
+        reels[reelId].el.style.transition = `transform ${isDecisive ? '3.2s' : '1.2s'} cubic-bezier(0.1, 0.8, 0.2, 1)`;
+        reels[reelId].el.style.transform = `translate3d(0, ${targetY}px, 0)`;
+        reels[reelId].y = targetY;
+
+        if (state.mode === 'normal') {
+            if (type === 'u') document.getElementById(`btn-${side}-t`).disabled = false;
+            if (type === 't') document.getElementById(`btn-${side}-h`).disabled = false;
+        }
+        checkFinal();
+    }
+
+    function checkFinal() {
+        const s = state.s; const t = state.t;
+        if (s.h && s.t && s.u && t.h && t.t && t.u) {
+            const sv = s.h*100 + s.t*10 + s.u;
+            const tv = t.h*100 + t.t*10 + t.u;
+            setTimeout(() => {
+                document.getElementById('main-overlay').style.display = 'flex';
+                document.getElementById('res-title').innerText = sv > tv ? "🎊 學生逆轉成功 🎊" : "💀 體育老師獲勝 💀";
+                document.getElementById('res-score').innerText = `學生 ${sv} VS 老師 ${tv}`;
+                document.getElementById('run-btn').style.display = sv < tv ? "inline-block" : "none";
+            }, 3800);
+        }
+    }
+
+    function showFateMenu() {
+        document.getElementById('first-choices').style.display = 'none';
+        document.getElementById('second-choices').style.display = 'block';
+    }
+
+    function pickFate(type) {
+        let r = Math.random() * 100;
+        if (type === 'chance') r > 50 ? setupScript(1) : setupScript(2);
+        else {
+            if (r <= 1) showPunish("操場 3 圈<br>💀 終極懲罰 💀");
+            else if (r <= 6) showPunish("操場 1 圈<br>🏃 乖乖跑步 🏃");
+            else r <= 53 ? setupScript(1) : setupScript(2);
+        }
+    }
+
+    function showPunish(msg) {
+        document.getElementById('main-overlay').style.display = 'none';
+        document.getElementById('punish-overlay').style.display = 'flex';
+        document.getElementById('punish-msg').innerHTML = msg;
+    }
+
+    function setupScript(num) {
+        document.getElementById('main-overlay').style.display = 'none';
+        state = { s:{u:0,t:0,h:0}, t:{u:0,t:0,h:0}, mode: num===1 ? 'scriptA' : 'scriptB' };
+        
+        document.getElementById('s-ui').style.display = 'none';
+        document.getElementById('t-ui').style.display = 'none';
+        document.getElementById('center-control').style.display = 'flex';
+        document.getElementById('master-spin-btn').style.display = 'block';
+        document.getElementById('master-stop-btn').style.display = 'none';
+
+        // 預設重置所有框框位置到 ? (即 0)
+        Object.keys(reels).forEach(id => {
+            reels[id].active = false;
+            reels[id].y = 0;
+            reels[id].el.style.transition = "none";
+            reels[id].el.style.transform = `translate3d(0, 0, 0)`;
+        });
+
+        // 預謀劇本數字
+        if (num === 1) {
+            scriptValues = {
+                sU: Math.floor(Math.random()*9)+1, sT: Math.floor(Math.random()*9)+1,
+                tU: Math.floor(Math.random()*9)+1, tT: Math.floor(Math.random()*9)+1
+            };
+        } else {
+            scriptValues = {
+                commonH: Math.floor(Math.random()*9)+1,
+                commonT: Math.floor(Math.random()*9)+1
+            };
+        }
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
